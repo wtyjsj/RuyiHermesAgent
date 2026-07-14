@@ -128,24 +128,35 @@ import { readWslWindowsClipboardImage } from './wsl-clipboard-image'
 
 const USER_DATA_OVERRIDE = process.env.HERMES_DESKTOP_USER_DATA_DIR
 
-let PORTABLE_DATA_DIR = null
+let PORTABLE_DATA_DIR: string | null = null
 function getPortableDataDir() {
-  if (PORTABLE_DATA_DIR) {
+  if (PORTABLE_DATA_DIR !== null) {
     return PORTABLE_DATA_DIR
   }
 
   if (!app.isPackaged) {
+    PORTABLE_DATA_DIR = null
     return null
   }
 
-  const exeDir = path.dirname(app.getPath('exe'))
-  const portableDir = path.join(exeDir, 'data')
+  let baseDir: string | null = null
+
+  if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    baseDir = path.resolve(process.env.PORTABLE_EXECUTABLE_DIR)
+  } else if (process.env.PORTABLE_EXECUTABLE_FILE) {
+    baseDir = path.dirname(path.resolve(process.env.PORTABLE_EXECUTABLE_FILE))
+  } else {
+    baseDir = path.dirname(app.getPath('exe'))
+  }
+
+  const portableDir = path.join(baseDir, 'data')
 
   try {
     fs.mkdirSync(portableDir, { recursive: true })
     PORTABLE_DATA_DIR = portableDir
     return portableDir
   } catch {
+    PORTABLE_DATA_DIR = null
     return null
   }
 }
@@ -157,7 +168,7 @@ if (USER_DATA_OVERRIDE) {
   fs.mkdirSync(resolvedUserData, { recursive: true })
   app.setPath('userData', resolvedUserData)
 } else if (IS_PORTABLE) {
-  const portableUserData = path.join(getPortableDataDir(), 'user-data')
+  const portableUserData = path.join(getPortableDataDir()!, 'user-data')
   fs.mkdirSync(portableUserData, { recursive: true })
   app.setPath('userData', portableUserData)
 }
